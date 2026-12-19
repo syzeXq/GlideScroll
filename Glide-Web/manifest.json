@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Glide Scroll • Web",
+  "version": "2.2.0",
+  "description": "Плавная прокрутка колёсиком на веб-страницах. Работает локально.",
+  "content_scripts": [{
+    "matches": ["https://*/*", "http://*/*"],
+    "js": ["glide.js"],
+    "run_at": "document_start",
+    "all_frames": true
+  }]
+}
