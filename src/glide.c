@@ -102,10 +102,10 @@ static HICON makeIcon(DWORD background){
     return CreateIcon(GetModuleHandleW(NULL),16,16,1,32,mask,(BYTE*)pixels);
 }
 static HICON activeIcon,pausedIcon;
-static void icon(DWORD action){
+static int icon(DWORD action){
     tray.hIcon=paused?pausedIcon:activeIcon;
     lstrcpyW(tray.szTip,paused?tr(UI_TrayOff):tr(UI_TrayOn));
-    Shell_NotifyIconW(action,&tray);
+    return Shell_NotifyIconW(action,&tray);
 }
 static void update(void){
 
@@ -123,11 +123,27 @@ static void show(void){
     SetForegroundWindow(wnd);
 }
 #include "updates.h"
+#include "startup.h"
 #include "ui.h"
-static int hasTray;
+static int hasTray,trayRetries;
+#define TRAY_TIMER 86
+static void registerTray(void){
+    hasTray=icon(NIM_ADD) || icon(NIM_MODIFY);
+    if(hasTray){
+        KillTimer(wnd,TRAY_TIMER);
+        trayRetries=0;
+    }else if(++trayRetries>=10 || !SetTimer(wnd,TRAY_TIMER,1000,NULL)){
+        // If the shell never becomes ready, keep the controls accessible.
+        KillTimer(wnd,TRAY_TIMER);
+        show();
+    }
+}
 static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
-    if(taskbar && msg==taskbar){icon(NIM_ADD);return 0;}
+    if(taskbar && msg==taskbar){registerTray();return 0;}
     switch(msg){
+    case WM_ACTIVATE:
+        if(LOWORD(w)!=WA_INACTIVE){refreshStartup();InvalidateRect(h,NULL,FALSE);}
+        break;
     case WM_CHECK_DONE:finishCheck();return 0;
     case WM_APP+2:if(!paused)pauseGlide();return 0;
     case WM_APP+1:
@@ -192,6 +208,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         return 0;
     }
     case WM_TIMER:
+        if(w==TRAY_TIMER){registerTray();return 0;}
         if(w==CHECK_TIMER || w==84){
             if(w==84)KillTimer(h,84);
             if(autoUpdate)beginCheck();
@@ -230,8 +247,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int showMode){
     DWORD lang=0,bytes=sizeof lang;
     if(!RegGetValueW(HKEY_CURRENT_USER,key,L"Language25",RRF_RT_REG_DWORD,NULL,&lang,&bytes) && lang<3)
         language=lang;
+    int trayLaunch=!lstrcmpiW(cmd,trayOption);
     HANDLE mutex=CreateMutexW(NULL,FALSE,L"Local\\GlideScroll_1");
     if(!mutex || GetLastError()==ERROR_ALREADY_EXISTS){
+        if(trayLaunch)return 0;
         HWND existing=FindWindowW(L"GlideScrollWindow2",NULL);
         if(existing && FindWindowW(L"GlideScrollWindow2",title)){ShowWindow(existing,SW_RESTORE);SetForegroundWindow(existing);}
         else MessageBoxW(NULL,tr(UI_CloseOld),title,MB_OK);
@@ -280,10 +299,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int showMode){
         MessageBoxW(NULL,tr(UI_StartError),title,MB_ICONERROR);
         return 1;
     }
-    hasTray=Shell_NotifyIconW(NIM_ADD,&tray);
+    refreshStartup();
+    registerTray();
     setPalette();
     initializeUpdates();
-    update();show();
+    if(!trayLaunch)show();
     MSG msg;
     while(GetMessageW(&msg,NULL,0,0)>0){
         TranslateMessage(&msg);

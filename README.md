@@ -4,7 +4,7 @@
 
 **Glide Scroll is a free, open-source alternative to SmoothScroll for Windows 10 and 11 (x64), built with AI assistance.** This independent project is unaffiliated with SmoothScroll.
 
-[**Download Glide Scroll 2.5 for Windows x64 (ZIP)**](https://raw.githubusercontent.com/syzeXq/GlideScroll/refs/tags/v2.5/downloads/GlideScroll-2.5-Windows-x64.zip) · [Releases](https://github.com/syzeXq/GlideScroll/releases) · [SHA-256](https://github.com/syzeXq/GlideScroll/blob/v2.5/SHA256SUMS)
+[**Download Glide Scroll 2.6 for Windows x64 (ZIP)**](https://raw.githubusercontent.com/syzeXq/GlideScroll/refs/tags/v2.6/downloads/GlideScroll-2.6-Windows-x64.zip) · [Releases](https://github.com/syzeXq/GlideScroll/releases) · [SHA-256](https://github.com/syzeXq/GlideScroll/blob/v2.6/SHA256SUMS)
 
 Turn mouse wheel clicks into smooth motion. Choose how far each click moves, how long it takes and which apps should keep their own scrolling. No subscription, account or installer required.
 
@@ -13,11 +13,17 @@ Turn mouse wheel clicks into smooth motion. Choose how far each click moves, how
 ## Get started
 
 1. Exit any older version from the system tray. Extract the entire ZIP to a folder you can write to.
-2. Run **Glide.exe** as a regular user. The executable is unsigned. To verify the download, compare the result of `Get-FileHash .\GlideScroll-2.5-Windows-x64.zip` in PowerShell with [SHA256SUMS](https://github.com/syzeXq/GlideScroll/blob/v2.5/SHA256SUMS).
+2. Run **Glide.exe** as a regular user. The executable is unsigned. To verify the download, compare the result of `Get-FileHash .\GlideScroll-2.6-Windows-x64.zip` in PowerShell with [SHA256SUMS](https://github.com/syzeXq/GlideScroll/blob/v2.6/SHA256SUMS).
 3. Try **Scrolling → Wheel test**. Start with **3 lines**, **420 ms** and **Auto**. Choose **170 ms** for a quicker stop or **720 ms** for a longer glide.
 4. Open **Appearance → Language** for English, Українська or Русский. You can also choose a system, light or dark theme and one of five accent colors.
 
 Closing the window leaves Glide in the system tray. Left-click the icon to pause or resume. Right-click it to reopen settings or exit.
+
+## Start with Windows
+
+Turn on **Start at login** in the lower left of the window or in the tray menu. It is off by default. At your next Windows sign-in, Glide starts in the tray with scrolling enabled. Run `Glide.exe` again to open settings.
+
+This applies only to your Windows account. No administrator rights are needed. In-place updates keep the setting. Before moving or deleting Glide, turn it off. After moving, turn it back on from the new folder. If Windows blocks startup, check **Settings → Apps → Startup**.
 
 ## Tune scrolling
 
@@ -47,7 +53,7 @@ If you use both tools, exclude `chrome.exe` or `msedge.exe` in Glide to prevent 
 
 ## Updates and privacy
 
-**Upgrading from 2.4?** Install the ZIP once. No GitHub token is needed. If you created one for Glide, [revoke it](https://github.com/settings/personal-access-tokens) and remove `GlideScroll:github.com/syzeXq/GlideScroll` from Windows Credential Manager. Version 2.5 ignores that credential.
+**Upgrading from 2.4?** Install the ZIP once. No GitHub token is needed. If you created one for Glide, [revoke it](https://github.com/settings/personal-access-tokens) and remove `GlideScroll:github.com/syzeXq/GlideScroll` from Windows Credential Manager. Version 2.6 ignores that credential.
 
 - Automatic checks are on by default at startup and every 12 hours. Toggle them in **Updates** or choose **Check and install**. Restart Glide to use a new version. Only `Glide.exe` is replaced. Update the extension separately.
 - Checks contact `raw.githubusercontent.com` over HTTPS. Glide verifies the file size, executable format and SHA-256 against the repository manifest. This requires trust in the repository. There is no separate signature.

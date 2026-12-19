@@ -23,11 +23,19 @@ enum StringId {
     UI_Filter, UI_FileHint, UI_Idle, UI_Checking, UI_Current,
     UI_Ready, UI_Offline, UI_Invalid, UI_Denied, UI_Restore,
     UI_NoMemory, UI_Missing, UI_Limited,
+    UI_Login, UI_LoginError, UI_LoginReplace,
     UI_COUNT
 };
 
 // Columns follow the order in the language selector.
 static const WCHAR *const strings[UI_COUNT][3]={
+    [UI_Login]={L"Start at login", L"Автозапуск", L"Автозапуск"},
+    [UI_LoginError]={L"Could not change startup. Check permissions and the length of the path to Glide.exe.",
+        L"Не вдалося змінити автозапуск. Перевірте права доступу й довжину шляху до Glide.exe.",
+        L"Не удалось изменить автозапуск. Проверьте права доступа и длину пути к Glide.exe."},
+    [UI_LoginReplace]={L"Another startup command is registered for GlideScroll. Replace it with this copy?",
+        L"Для GlideScroll уже є інша команда автозапуску. Замінити її на запуск цієї копії?",
+        L"Для GlideScroll уже есть другая команда автозапуска. Заменить её запуском этой копии?"},
     [UI_Scroll]={L"Scrolling", L"Прокручування", L"Прокрутка"},
     [UI_Exceptions]={L"Exclusions", L"Винятки", L"Исключения"},
     [UI_Appearance]={L"Appearance", L"Оформлення", L"Оформление"},

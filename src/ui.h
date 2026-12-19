@@ -106,6 +106,10 @@ static void side(void){
         if(tabIndex==i || hover==id)box(12,y,175,41,10,tabIndex==i?tint:track);
         iconAt(i,25,y+10,c);txt(55,y,129,41,tabIndex==i?bold:normal,c,tr(tabs[i]),0);
     }
+    hit(34,12,384,175,44);
+    if(hover==34)box(12,384,175,44,9,track);
+    txt(22,384,108,44,normal,ink,tr(UI_Login),0);
+    toggle(34,132,394,startAtLogin,1);
     box(18,434,162,1,0,edge);
     hit(1,12,446,175,44);
     if(hover==1)box(12,446,175,44,9,track);
@@ -332,6 +336,7 @@ static void action(int id){
         RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Language25",REG_DWORD,&language,sizeof language);
         icon(NIM_MODIFY);
     }
+    if(id==34)toggleStartup();
     if(id==35)chooseRate();
     if(id>=10 && id<=13)speed=id-10;
     if(id>=20 && id<=22)duration=id-20;
@@ -355,6 +360,8 @@ static void menu(void){
     AppendMenuW(m,MF_STRING,102,tr(UI_Appearance));
     AppendMenuW(m,MF_STRING,104,tr(UI_Updates));
     AppendMenuW(m,MF_SEPARATOR,0,NULL);
+    refreshStartup();
+    AppendMenuW(m,MF_STRING|(startAtLogin?MF_CHECKED:0),34,tr(UI_Login));
     AppendMenuW(m,MF_STRING,1,paused?tr(UI_Enable):tr(UI_Pause));
     AppendMenuW(m,MF_STRING,3,tr(UI_Exit));
     POINT p;GetCursorPos(&p);SetForegroundWindow(wnd);
