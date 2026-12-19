@@ -8,6 +8,7 @@
 #include <dwmapi.h>
 #include <stdio.h>
 #include "version.h"
+#include "language.h"
 #include "motion.h"
 #include "pacing.h"
 
@@ -103,7 +104,7 @@ static HICON makeIcon(DWORD background){
 static HICON activeIcon,pausedIcon;
 static void icon(DWORD action){
     tray.hIcon=paused?pausedIcon:activeIcon;
-    lstrcpyW(tray.szTip,paused?L"Glide Scroll • Пауза":L"Glide Scroll • Включено");
+    lstrcpyW(tray.szTip,paused?tr(UI_TrayOff):tr(UI_TrayOn));
     Shell_NotifyIconW(action,&tray);
 }
 static void update(void){
@@ -193,7 +194,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_TIMER:
         if(w==CHECK_TIMER || w==84){
             if(w==84)KillTimer(h,84);
-            if(connected && autoUpdate && !editingToken && !menuOpen)beginCheck(0);
+            if(autoUpdate)beginCheck();
         }
         if(w==85){KillTimer(h,85);finishCheck();}
         if(w==7){KillTimer(h,7);InvalidateRect(h,NULL,FALSE);}
@@ -207,7 +208,6 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         return 0;
     case WM_ENTERSIZEMOVE:stop();return 0;
     case WM_CLOSE:
-        closeTokenBox();
         if(hasTray)ShowWindow(h,SW_HIDE);
         else DestroyWindow(h);
         return 0;
@@ -227,11 +227,14 @@ static HFONT font(int size,int weight){
     return CreateFontW(-size,0,0,0,weight,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int showMode){
+    DWORD lang=0,bytes=sizeof lang;
+    if(!RegGetValueW(HKEY_CURRENT_USER,key,L"Language25",RRF_RT_REG_DWORD,NULL,&lang,&bytes) && lang<3)
+        language=lang;
     HANDLE mutex=CreateMutexW(NULL,FALSE,L"Local\\GlideScroll_1");
     if(!mutex || GetLastError()==ERROR_ALREADY_EXISTS){
         HWND existing=FindWindowW(L"GlideScrollWindow2",NULL);
         if(existing && FindWindowW(L"GlideScrollWindow2",title)){ShowWindow(existing,SW_RESTORE);SetForegroundWindow(existing);}
-        else MessageBoxW(NULL,L"Закройте предыдущую версию Glide Scroll в трее.",title,MB_OK);
+        else MessageBoxW(NULL,tr(UI_CloseOld),title,MB_OK);
         return 0;
     }
     QueryPerformanceFrequency(&freq);
@@ -274,18 +277,15 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int showMode){
     if(!wnd || !timer || !wake || !quitEvent ||
         !(worker=CreateThread(NULL,0,outputLoop,NULL,0,NULL)) || !(hook=SetWindowsHookExW(WH_MOUSE_LL,wheel,instance,0))){
         if(wnd)DestroyWindow(wnd);
-        MessageBoxW(NULL,L"Не удалось запустить прокрутку.",title,MB_ICONERROR);
+        MessageBoxW(NULL,tr(UI_StartError),title,MB_ICONERROR);
         return 1;
     }
     hasTray=Shell_NotifyIconW(NIM_ADD,&tray);
     setPalette();
-    initializeUpdates(normal);
+    initializeUpdates();
     update();show();
     MSG msg;
     while(GetMessageW(&msg,NULL,0,0)>0){
-        if(msg.hwnd==tokenEdit && msg.message==WM_KEYDOWN && (msg.wParam==VK_RETURN || msg.wParam==VK_ESCAPE)){
-            action(msg.wParam==VK_RETURN?153:155);continue;
-        }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
@@ -295,7 +295,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int showMode){
         startup.cb=sizeof startup;
         if(CreateProcessW(installedPath,NULL,NULL,NULL,FALSE,0,NULL,NULL,&startup,&process)){
             CloseHandle(process.hThread);CloseHandle(process.hProcess);
-        }else MessageBoxW(NULL,L"Откройте Glide.exe вручную или восстановите копию .bak.",title,MB_ICONWARNING);
+        }else MessageBoxW(NULL,tr(UI_RestartError),title,MB_ICONWARNING);
     }
     return 0;
 }

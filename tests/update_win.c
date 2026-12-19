@@ -10,10 +10,10 @@
 #include "../src/install.h"
 #define CHECK(x) do{if(!(x)){printf("FAIL line %d Win32=%lu\n",__LINE__,GetLastError());return 1;}}while(0)
 static int scenario;
-static int fixture(LPCWSTR path,LPCWSTR unused,BYTE *out,DWORD cap,DWORD *n){
-    int manifest=!wcscmp(path,REPOSITORY L"windows-x64.txt?ref=main");
-    if(!manifest && wcscmp(path,REPOSITORY L"Glide.exe?ref=v9999.1"))return NETWORK;
-    if(scenario==1)return ACCESS;
+static int fixture(LPCWSTR path,BYTE *out,DWORD cap,DWORD *n){
+    int manifest=!wcscmp(path,L"/syzeXq/GlideScroll/refs/heads/main/updates/windows-x64.txt");
+    if(!manifest && wcscmp(path,L"/syzeXq/GlideScroll/refs/tags/v9999.1/updates/Glide.exe"))return NETWORK;
+    if(scenario==1)return FORBIDDEN;
     if(scenario==2)return NETWORK;
     FILE *file=fopen(manifest?"windows-x64.txt":"Glide.exe","rb");
     if(!file)return NOT_FOUND;
@@ -34,8 +34,7 @@ int main(int argc,char **argv){
     CHECK(argc==2 && !strcmp(argv[1],"--replace-test-exe"));
     WCHAR self[MAX_PATH];CHECK(GetModuleFileNameW(NULL,self,MAX_PATH));
     CHECK(wcsrchr(self,L'\\') && !wcscmp(wcsrchr(self,L'\\'),L"\\updater-test.exe"));
-    int expected[]={CURRENT,ACCESS,NETWORK,BAD_FILE,BAD_FILE,BAD_FILE,READY};
-    CHECK(!validToken(L"abc") && !validToken(L"github_pat_123456789012345678901234567890\r\n"));
+    int expected[]={CURRENT,FORBIDDEN,NETWORK,BAD_FILE,BAD_FILE,BAD_FILE,READY};
     for(scenario=0;scenario<7;scenario++){
         CheckJob j={0};
         int result=downloadNew(&j,fixture);

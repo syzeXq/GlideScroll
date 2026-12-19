@@ -9,7 +9,7 @@ static Color bg,panel,ink,muted,edge,track,tint,primary,secondary;
 static const Color white=RGB(255,255,255);
 static const Color colors[]={RGB(0,119,107),RGB(62,88,210),RGB(124,66,198),RGB(187,58,96),RGB(171,79,12)};
 static const Color bright[]={RGB(74,222,194),RGB(143,172,255),RGB(195,157,255),RGB(255,149,179),RGB(255,179,101)};
-static const WCHAR *tabs[]={L"Прокрутка",L"Исключения",L"Оформление",L"Совместимость",L"Обновления"};
+static const enum StringId tabs[]={UI_Scroll,UI_Exceptions,UI_Appearance,UI_Compat,UI_Updates};
 static double offset,started,received,lastPaint;
 static unsigned frames;
 static HDC dc;
@@ -104,16 +104,16 @@ static void side(void){
         hit(id,12,y,175,41);
         Color c=tabIndex==i?secondary:ink;
         if(tabIndex==i || hover==id)box(12,y,175,41,10,tabIndex==i?tint:track);
-        iconAt(i,25,y+10,c);txt(55,y,129,41,tabIndex==i?bold:normal,c,tabs[i],0);
+        iconAt(i,25,y+10,c);txt(55,y,129,41,tabIndex==i?bold:normal,c,tr(tabs[i]),0);
     }
     box(18,434,162,1,0,edge);
     hit(1,12,446,175,44);
     if(hover==1)box(12,446,175,44,9,track);
-    txt(22,446,110,44,bold,paused?muted:ink,paused?L"На паузе":L"Включено",0);
+    txt(22,446,110,44,bold,paused?muted:ink,paused?tr(UI_Paused):tr(UI_Enabled),0);
     toggle(1,132,456,!paused,1);
-    txt(22,498,80,31,tiny,muted,L"Версия " VERSION_W,0);
+    txt(22,498,80,31,tiny,muted,tr(UI_Version),0);
     hit(3,108,495,77,37);
-    txt(108,495,77,37,normal,hover==3?secondary:muted,L"Выход",1);
+    txt(108,495,77,37,normal,hover==3?secondary:muted,tr(UI_Exit),1);
 }
 static void segment(int id,int y,int n,int selected,LPCWSTR label,LPCWSTR *labels){
     txt(248,y,165,40,bold,ink,label,0);
@@ -126,24 +126,24 @@ static void segment(int id,int y,int n,int selected,LPCWSTR label,LPCWSTR *label
     }
 }
 static void scrolling(void){
-    LPCWSTR steps[]={L"2",L"3",L"4",L"6"},modes[]={L"170 мс",L"420 мс",L"720 мс"};
+    LPCWSTR steps[]={L"2",L"3",L"4",L"6"},modes[]={tr(UI_Short),tr(UI_Medium),tr(UI_Long)};
     wchar_t s[96];
     card(77,190);
-    segment(10,95,4,speed,L"Шаг в строках",steps);
-    segment(20,153,3,duration,L"Длительность",modes);
-    txt(248,211,160,40,bold,ink,L"Частота",0);
-    swprintf(s,96,rateMode?L"%d Гц":L"Авто  ·  %d Гц",rate);
+    segment(10,95,4,speed,tr(UI_Lines),steps);
+    segment(20,153,3,duration,tr(UI_Duration),modes);
+    txt(248,211,160,40,bold,ink,tr(UI_Refresh),0);
+    swprintf(s,96,rateMode?tr(UI_Hz):tr(UI_AutoHz),rate);
     button(35,410,211,348,40,s,0);
     line(733,229,738,234,2,muted);line(738,234,743,229,2,muted);
     card(280,132);
-    switchRow(30,282,L"Ускорение",L"При быстром вращении страница проходит дальше",accel,1);
+    switchRow(30,282,tr(UI_Accel),tr(UI_AccelHint),accel,1);
     box(248,346,510,1,0,edge);
-    switchRow(31,347,L"Дробные шаги",L"Сглаживать мелкие движения высокоточного колеса",precise,1);
+    switchRow(31,347,tr(UI_Precise),tr(UI_PreciseHint),precise,1);
     card(425,102);
-    txt(248,437,210,27,bold,ink,L"Проверка колеса",0);
-    if(!lines||lines==WHEEL_PAGESCROLL)lstrcpyW(s,L"Включите строки в Windows");
-    else if(frames)swprintf(s,96,L"Событий %u   ·   %.0f мс",frames,received-started);
-    else lstrcpyW(s,L"Покрутите колесо здесь");
+    txt(248,437,210,27,bold,ink,tr(UI_Wheel),0);
+    if(!lines||lines==WHEEL_PAGESCROLL)lstrcpyW(s,tr(UI_EnableLines));
+    else if(frames)swprintf(s,96,tr(UI_Events),frames,received-started);
+    else lstrcpyW(s,tr(UI_TryWheel));
     txt(248,467,219,29,tiny,muted,s,0);
     box(480,439,279,74,10,tint);
     SaveDC(dc);IntersectClipRect(dc,490,443,750,509);
@@ -157,15 +157,15 @@ static void scrolling(void){
 static void applications(void){
     int count=choosing?availableCount:excludedCount;
     wchar_t text[128];
-    txt(229,68,550,24,normal,muted,choosing?L"Выберите программу, в которой нужна обычная прокрутка.":L"В этих программах Glide не меняет события колеса.",0);
-    button(110,228,108,213,40,choosing?L"Назад к исключениям":L"+  Из открытых окон",!choosing);
-    button(111,451,108,169,40,L"Выбрать .exe",0);
-    if(choosing)button(112,630,108,150,40,L"Обновить",0);
+    txt(229,68,550,24,normal,muted,choosing?tr(UI_ChooseApp):tr(UI_ExcludedHint),0);
+    button(110,228,108,213,40,choosing?tr(UI_BackToList):tr(UI_FromWindows),!choosing);
+    button(111,451,108,169,40,tr(UI_Browse),0);
+    if(choosing)button(112,630,108,150,40,tr(UI_Reload),0);
     card(165,300);
     if(!count){
         box(480,243,48,48,14,tint);line(493,267,515,267,2,secondary);line(504,256,504,278,2,secondary);
-        txt(238,306,530,30,brand,ink,choosing?L"Нет доступных окон":L"Исключений пока нет",1);
-        txt(238,345,530,25,normal,muted,choosing?L"Откройте программу и нажмите «Обновить».":L"Добавьте открытое приложение или выберите файл.",1);
+        txt(238,306,530,30,brand,ink,choosing?tr(UI_NoWindows):tr(UI_NoApps),1);
+        txt(238,345,530,25,normal,muted,choosing?tr(UI_RefreshHint):tr(UI_AddHint),1);
     }
     for(int j=0;j<PER_PAGE;j++){
         int i=pageIndex*PER_PAGE+j;
@@ -177,20 +177,20 @@ static void applications(void){
         WCHAR initial[]={name[0],0};CharUpperBuffW(initial,1);
         txt(247,y+10,30,30,bold,secondary,initial,1);
         txt(290,y,339,50,normal,ink,name,0);
-        button(120+j,643,y+9,118,32,choosing?L"Добавить":L"Убрать",0);
+        button(120+j,643,y+9,118,32,choosing?tr(UI_Add):tr(UI_Remove),0);
     }
     int pages=(count+PER_PAGE-1)/PER_PAGE;
     if(pages>1){
-        swprintf(text,128,L"Страница %d из %d",pageIndex+1,pages);
+        swprintf(text,128,tr(UI_Page),pageIndex+1,pages);
         txt(230,482,220,36,normal,muted,text,0);
-        if(pageIndex)button(113,565,482,100,36,L"Назад",0);
-        if(pageIndex+1<pages)button(114,675,482,105,36,L"Далее",0);
-    }else txt(230,481,550,38,tiny,muted,L"Правило действует для всех файлов с таким именем.",0);
+        if(pageIndex)button(113,565,482,100,36,tr(UI_Back),0);
+        if(pageIndex+1<pages)button(114,675,482,105,36,tr(UI_Next),0);
+    }else txt(230,481,550,38,tiny,muted,tr(UI_Rule),0);
 }
 static void appearance(void){
-    LPCWSTR themes[]={L"Системная",L"Светлая",L"Тёмная"};
-    LPCWSTR names[]={L"Мята",L"Индиго",L"Ирис",L"Роза",L"Янтарь"};
-    card(77,202);txt(248,91,425,28,bold,ink,L"Тема окна",0);
+    LPCWSTR themes[]={tr(UI_System),tr(UI_Light),tr(UI_Dark)};
+    LPCWSTR names[]={tr(UI_Mint),tr(UI_Indigo),tr(UI_Iris),tr(UI_Rose),tr(UI_Amber)};
+    card(77,202);txt(248,91,425,28,bold,ink,tr(UI_Theme),0);
     for(int i=0;i<3;i++){
         int x=248+i*174;
         hit(130+i,x,130,162,129);
@@ -210,7 +210,7 @@ static void appearance(void){
         txt(x,219,162,34,bold,theme==i?secondary:ink,themes[i],1);
     }
     card(294,140);
-    txt(248,308,470,27,bold,ink,L"Акцентный цвет",0);
+    txt(248,308,470,27,bold,ink,tr(UI_Accent),0);
     for(int i=0;i<5;i++){
         int x=243+105*i;
         hit(140+i,x,341,100,84);
@@ -223,18 +223,20 @@ static void appearance(void){
         }
         txt(x,391,100,28,normal,accent==i?secondary:muted,names[i],1);
     }
-    txt(230,450,550,39,normal,muted,L"Изменения применяются сразу и сохраняются автоматически.",0);
+    LPCWSTR languages[]={L"English",L"Українська",L"Русский"};
+    card(447,80);
+    segment(160,467,3,(int)language,tr(UI_Language),languages);
 }
 static void compatibility(void){
     card(77,160);
-    switchRow(32,88,L"Одна строка в Windows",L"До паузы или выхода. Влияет и на исключённые программы.",lines==1,!paused && (original||lines!=1));
+    switchRow(32,88,tr(UI_OneLine),tr(UI_LineHint),lines==1,!paused && (original||lines!=1));
     box(248,157,510,1,0,edge);
-    switchRow(33,163,L"Только целые шаги",L"Для старых программ. Требуется одна строка в Windows.",whole,!paused && lines==1);
+    switchRow(33,163,tr(UI_Whole),tr(UI_WholeHint),whole,!paused && lines==1);
     card(253,158);
-    txt(248,269,492,28,bold,ink,L"Расширение Glide-Web",0);
-    txt(248,304,515,23,normal,muted,L"Если установлено расширение, добавьте браузер в исключения,",0);
-    txt(248,328,515,23,normal,muted,L"чтобы избежать двойного сглаживания.",0);
-    button(101,248,361,218,36,L"Открыть исключения",0);
+    txt(248,269,492,28,bold,ink,tr(UI_Web),0);
+    txt(248,304,515,23,normal,muted,tr(UI_WebHint),0);
+    txt(248,328,515,23,normal,muted,tr(UI_WebHintEnd),0);
+    button(101,248,361,218,36,tr(UI_OpenList),0);
 }
 static void updatePanel(void){
     int busy=activeJob!=NULL, ready=checkStatus==READY;
@@ -243,35 +245,22 @@ static void updatePanel(void){
     if(ready)swprintf(s,100,L"Glide Scroll %ls   →   %ls",VERSION_W,pendingVersion);
     else swprintf(s,100,L"Glide Scroll %ls   ·   Windows x64",VERSION_W);
     txt(248,90,512,28,brand,ink,s,0);
-    txt(248,121,510,24,normal,checkStatus>READY?muted:secondary,messages[checkStatus],0);
-    if(ready)button(157,248,152,225,34,L"Перезапустить Glide",1);
-    else if(connected && !busy && !editingToken && checkStatus!=RECOVERY)
-        button(151,248,152,249,34,L"Проверить и установить",1);
-    else txt(248,150,510,34,tiny,muted,L"Обновляется только Glide.exe. Настройки сохраняются.",0);
+    txt(248,121,510,24,normal,checkStatus>READY?muted:secondary,tr(messages[checkStatus]),0);
+    if(ready)button(157,248,152,225,34,tr(UI_Restart),1);
+    else if(!busy && checkStatus!=RECOVERY)
+        button(151,248,152,249,34,tr(UI_Check),1);
+    else txt(248,150,510,34,tiny,muted,tr(UI_CheckHint),0);
     box(248,193,510,1,0,edge);
-    switchRow(150,194,L"Автообновление",L"При запуске и каждые 12 часов. Применится после перезапуска.",
-              autoUpdate,connected && !busy && !editingToken && !ready && checkStatus!=RECOVERY);
+    switchRow(150,194,tr(UI_Auto),tr(UI_AutoHint),
+              autoUpdate,!busy && !ready && checkStatus!=RECOVERY);
     card(273,252);
-    txt(248,288,338,29,brand,ink,L"Доступ к GitHub",0);
-    txt(565,288,196,29,bold,connected?secondary:muted,connected?L"Подключён":L"Не подключён",1);
-    if(editingToken){
-        txt(248,322,510,34,normal,ink,L"Вставьте fine-grained токен для syzeXq/GlideScroll",0);
-        txt(248,404,510,23,tiny,muted,L"Токен сохранится в диспетчере учётных данных Windows.",0);
-        txt(248,426,510,23,tiny,muted,L"Подключение включит автоматическую установку обновлений.",0);
-        button(153,248,464,200,39,L"Подключить",1);
-        button(155,460,464,120,39,L"Отмена",0);
-    }else{
-        txt(248,327,511,23,normal,ink,L"Приватный репозиторий  ·  syzeXq/GlideScroll",0);
-        txt(248,358,510,22,tiny,muted,L"Создайте fine-grained токен только для GlideScroll.",0);
-        txt(248,381,510,22,tiny,muted,L"В разделе Permissions выберите Contents → Read-only.",0);
-        txt(248,404,510,22,tiny,muted,L"Токен хранится в диспетчере учётных данных Windows.",0);
-        if(!busy){
-            button(154,248,459,153,39,L"Создать токен",0);
-            if(!ready && checkStatus!=RECOVERY)
-                button(152,411,459,176,39,connected?L"Сменить токен":L"Ввести токен",1);
-            if(connected)button(156,597,459,161,39,L"Отключить",0);
-        }
-    }
+    txt(248,288,510,29,brand,ink,tr(UI_Free),0);
+    txt(248,327,510,23,normal,ink,tr(UI_Public),0);
+    txt(248,360,510,22,tiny,muted,tr(UI_Source),0);
+    txt(248,386,510,22,tiny,muted,tr(UI_Digest),0);
+    txt(248,412,510,22,tiny,muted,tr(UI_Backup),0);
+    button(152,248,459,194,39,tr(UI_Project),0);
+    button(153,454,459,189,39,tr(UI_Releases),0);
 }
 static void paint(HWND h){
     PAINTSTRUCT ps;
@@ -284,7 +273,7 @@ static void paint(HWND h){
     hitCount=0;
     box(0,0,WIDTH,HEIGHT,0,bg);
     side();
-    txt(228,17,545,47,heading,ink,tabIndex==1 && choosing?L"Открытые приложения":tabs[tabIndex],0);
+    txt(228,17,545,47,heading,ink,tabIndex==1 && choosing?tr(UI_OpenApps):tr(tabs[tabIndex]),0);
     if(tabIndex==0)scrolling();
     if(tabIndex==1)applications();
     if(tabIndex==2)appearance();
@@ -299,9 +288,9 @@ static void paint(HWND h){
 }
 static void chooseRate(void){
     HMENU m=CreatePopupMenu();
-    AppendMenuW(m,MF_STRING,40,L"Авто по монитору");
+    AppendMenuW(m,MF_STRING,40,tr(UI_AutoRate));
     for(int j=1;j<(int)ARRAYSIZE(rates);j++){
-        wchar_t hz[24];swprintf(hz,24,L"%d Гц",rates[j]);AppendMenuW(m,MF_STRING,40+j,hz);
+        wchar_t hz[24];swprintf(hz,24,tr(UI_Hz),rates[j]);AppendMenuW(m,MF_STRING,40+j,hz);
     }
     CheckMenuRadioItem(m,40,39+ARRAYSIZE(rates),40+rateMode,MF_BYCOMMAND);
     POINT p={410,252};ClientToScreen(wnd,&p);
@@ -319,8 +308,8 @@ static void action(int id){
     if(id==3){DestroyWindow(wnd);return;}
     if(id==1){pauseGlide();return;}
     stop();menuOpen=1;
-    if(id>=150 && id<=156)updateAction(id);
-    if(id>=100 && id<=104){closeTokenBox();tabIndex=id-100;choosing=pageIndex=0;}
+    if(id>=150 && id<=153)updateAction(id);
+    if(id>=100 && id<=104){tabIndex=id-100;choosing=pageIndex=0;}
     if(id==110){if(choosing)choosing=pageIndex=0;else listWindows();}
     if(id==111)browseFile();
     if(id==112)listWindows();
@@ -338,12 +327,17 @@ static void action(int id){
         RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Style23",REG_DWORD,&pref,sizeof pref);
         setPalette();
     }
+    if(id>=160 && id<163){
+        language=id-160;
+        RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Language25",REG_DWORD,&language,sizeof language);
+        icon(NIM_MODIFY);
+    }
     if(id==35)chooseRate();
     if(id>=10 && id<=13)speed=id-10;
     if(id>=20 && id<=22)duration=id-20;
     if(id==30)accel=!accel;
     if(id==31)precise=!precise;
-    if(id==32 && !oneLine(!original))MessageBoxW(wnd,L"Проверьте параметры колеса в Windows.",title,MB_OK);
+    if(id==32 && !oneLine(!original))MessageBoxW(wnd,tr(UI_WheelError),title,MB_OK);
     if(id==33 && lines==1)whole=!whole;
     if(id>=10 && id<=31){
         DWORD value=speed+4*duration+16*accel+32*precise;
@@ -356,13 +350,13 @@ static void menu(void){
     if(menuOpen)return;
     stop();menuOpen=1;
     HMENU m=CreatePopupMenu();
-    AppendMenuW(m,MF_STRING,100,L"Прокрутка");
-    AppendMenuW(m,MF_STRING,101,L"Исключения");
-    AppendMenuW(m,MF_STRING,102,L"Оформление");
-    AppendMenuW(m,MF_STRING,104,L"Обновления");
+    AppendMenuW(m,MF_STRING,100,tr(UI_Scroll));
+    AppendMenuW(m,MF_STRING,101,tr(UI_Exceptions));
+    AppendMenuW(m,MF_STRING,102,tr(UI_Appearance));
+    AppendMenuW(m,MF_STRING,104,tr(UI_Updates));
     AppendMenuW(m,MF_SEPARATOR,0,NULL);
-    AppendMenuW(m,MF_STRING,1,paused?L"Включить":L"Пауза");
-    AppendMenuW(m,MF_STRING,3,L"Выход");
+    AppendMenuW(m,MF_STRING,1,paused?tr(UI_Enable):tr(UI_Pause));
+    AppendMenuW(m,MF_STRING,3,tr(UI_Exit));
     POINT p;GetCursorPos(&p);SetForegroundWindow(wnd);
     int id=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,wnd,NULL);
     DestroyMenu(m);menuOpen=0;

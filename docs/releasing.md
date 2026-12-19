@@ -1,21 +1,19 @@
-# Публикация Windows-сборки
+[English](releasing.md) · [Українська](releasing.uk.md) · [Русский](releasing.ru.md)
 
-1. Измените номер в `src/version.h` и инструкции. Используйте формат `X.Y` или `X.Y.Z`. Номер должен быть выше предыдущего.
-2. Соберите приложение командой из README.txt и проверьте его. Из корня репозитория выполните тесты.
-   ```sh
-   cc -O2 src/test.c -lm -o /tmp/glide-motion && /tmp/glide-motion
-   cc -O2 tests/manifest.c -o /tmp/glide-manifest && /tmp/glide-manifest
-   python3 tools/package.py /path/to/Glide.exe
-   sha256sum -c SHA256SUMS
-   ```
-3. Скрипт обновит ZIP, контрольные суммы и оба файла в `updates/`. Они должны войти в один коммит с исходниками. Проверьте список изменений. Не включайте личные токены, профили или резервные копии.
-4. Создайте тег `vX.Y` или `vX.Y.Z` на этом коммите. Отправьте ветку и тег одновременно через `git push --atomic origin main refs/tags/vX.Y`, подставив номер версии. Опубликуйте релиз со ссылкой на ZIP.
-5. Сверьте манифест из main и размер и SHA-256 файла `updates/Glide.exe` в теге. Не перемещайте опубликованные теги. Для исправлений выпускайте новую версию.
+# Build and release
 
-## Тест установки
+From the repository root on Linux, use Zig 0.13, a C compiler and Python 3. Increase the version in `src/version.h` (X.Y or X.Y.Z) and update the guides and download links before packaging.
 
-Соберите `tests/update_win.c` для Windows x64 как консольную программу с библиотеками winhttp, bcrypt и advapi32. В **отдельной временной папке** разместите файл `updater-test.exe` и копии обоих файлов из `updates/`. Запустите `updater-test.exe --replace-test-exe` из этой папки. Тест использует локальные ответы и заменяет собственную копию проверяемой программой. Сравните полученный файл с `Glide.exe`.
+```sh
+zig cc -target x86_64-windows-gnu -O2 -s -municode -Wl,--subsystem,windows \
+  src/glide.c -o Glide.exe -luser32 -lshell32 -lgdi32 -ladvapi32 -lcomdlg32 -ldwmapi -lwinhttp -lbcrypt
+cc -O2 src/test.c -lm -o /tmp/glide-motion && /tmp/glide-motion
+cc -O2 tests/manifest.c -o /tmp/glide-manifest && /tmp/glide-manifest
+python3 tools/package.py Glide.exe
+sha256sum -c SHA256SUMS
+zig cc -target x86_64-windows-gnu -O2 tests/update_win.c -o updater-test.exe -lwinhttp -lbcrypt -ladvapi32
+```
 
-## Доверие
+In a disposable Windows folder, place updater-test.exe and copies of both files from `updates/`. Run `updater-test.exe --replace-test-exe` there. This test uses local responses and replaces its own executable. Compare it with Glide.exe using `fc.exe /b updater-test.exe Glide.exe`. Check all three languages, the tray, exclusions and scrolling on Windows.
 
-Изменение манифеста и соответствующего тега позволяет выпустить обновление. Ограничивайте права записи в репозиторий. SHA-256 проверяет соответствие файлу в репозитории, отдельного ключа подписи нет.
+Commit the source, guides, new ZIP, SHA256SUMS and both update files together. Exclude credentials, personal files, test binaries and backups. Tag the commit and push with `git push --atomic origin main refs/tags/vX.Y` using the actual version. Publish the ZIP link. Verify anonymous access, the ZIP checksum and the tagged binary against the manifest on main. Restrict write access because the repository controls updates. Never move published tags.

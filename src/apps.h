@@ -65,14 +65,14 @@ static void saveApps(void){
     if(!n)buf[n++]=0;
     buf[n++]=0;
     if(RegSetKeyValueW(HKEY_CURRENT_USER,key,L"ExcludedApps",REG_MULTI_SZ,buf,n*sizeof(WCHAR)))
-        MessageBoxW(wnd,L"Список исключений сохранится только до выхода.",title,MB_ICONWARNING);
+        MessageBoxW(wnd,tr(UI_SaveError),title,MB_ICONWARNING);
 }
 static void addApp(LPCWSTR name){
     if(!isExe(name))return;
     int i=0;
     while(i<excludedCount && lstrcmpiW(excluded[i],name))i++;
     if(i==excludedCount){
-        if(i>=MAX_APPS){MessageBoxW(wnd,L"В списке уже 128 программ.",title,MB_OK);return;}
+        if(i>=MAX_APPS){MessageBoxW(wnd,tr(UI_ListFull),title,MB_OK);return;}
         lstrcpyW(excluded[excludedCount++],name);
         saveApps();
     }
@@ -108,11 +108,11 @@ static void browseFile(void){
     WCHAR file[4096]={0};
     OPENFILENAMEW f={0};
     f.lStructSize=sizeof f;f.hwndOwner=wnd;f.lpstrFile=file;f.nMaxFile=ARRAYSIZE(file);
-    f.lpstrTitle=L"Отключить Glide для программы";
-    f.lpstrFilter=L"Программы (*.exe)\0*.exe\0";
+    f.lpstrTitle=tr(UI_DisableFor);
+    f.lpstrFilter=tr(UI_Filter);
     f.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_EXPLORER;
     if(GetOpenFileNameW(&f)){
         if(isExe(file+f.nFileOffset))addApp(file+f.nFileOffset);
-        else MessageBoxW(wnd,L"Выберите файл программы с расширением .exe.",title,MB_OK);
+        else MessageBoxW(wnd,tr(UI_FileHint),title,MB_OK);
     }
 }

@@ -23,7 +23,7 @@ archive = root / 'downloads' / f'GlideScroll-{version}-Windows-x64.zip'
 prefix = f'GlideScroll-{version}/'
 with ZipFile(archive, 'w', compression=ZIP_DEFLATED) as z:
     z.writestr(prefix+'Glide.exe',data)
-    for name in ['LICENSE','README.txt','src/*.h','src/*.c','Glide-Web/*.js','Glide-Web/manifest.json']:
+    for name in ['LICENSE','README.txt','README*.md','docs/*.png','docs/releasing*.md','src/*.h','src/*.c','Glide-Web/*.js','Glide-Web/manifest.json','Glide-Web/_locales/*/messages.json']:
         for path in sorted(root.glob(name)):
             z.write(path,prefix+path.relative_to(root).as_posix())
 with ZipFile(archive) as z:
