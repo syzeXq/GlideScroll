@@ -9,7 +9,7 @@ static Color bg,panel,ink,muted,edge,track,tint,primary,secondary;
 static const Color white=RGB(255,255,255);
 static const Color colors[]={RGB(0,119,107),RGB(62,88,210),RGB(124,66,198),RGB(187,58,96),RGB(171,79,12)};
 static const Color bright[]={RGB(74,222,194),RGB(143,172,255),RGB(195,157,255),RGB(255,149,179),RGB(255,179,101)};
-static const WCHAR *tabs[]={L"Прокрутка",L"Исключения",L"Оформление",L"Совместимость"};
+static const WCHAR *tabs[]={L"Прокрутка",L"Исключения",L"Оформление",L"Совместимость",L"Обновления"};
 static double offset,started,received,lastPaint;
 static unsigned frames;
 static HDC dc;
@@ -84,6 +84,10 @@ static void iconAt(int i,int x,int y,Color c){
         box(x,y+1,18,18,9,c);
         SaveDC(dc);IntersectClipRect(dc,x+9,y,x+19,y+20);
         box(x+2,y+3,14,14,7,tabIndex==i?tint:hover==100+i?track:panel);RestoreDC(dc,-1);
+    }else if(i==4){
+        line(x+9,y+1,x+9,y+13,2,c);
+        line(x+3,y+7,x+9,y+13,2,c);line(x+9,y+13,x+15,y+7,2,c);
+        line(x,y+18,x+18,y+18,2,c);
     }else for(int j=0;j<3;j++){
         line(x,y+4+j*6,x+18,y+4+j*6,2,c);box(x+2+(j==1?8:0),y+1+j*6,6,6,3,c);
     }
@@ -95,7 +99,7 @@ static void side(void){
         line(29,35+j*7,38,41+j*7,3,white);line(38,41+j*7,47,35+j*7,3,white);
     }
     txt(67,23,126,36,brand,ink,L"Glide Scroll",0);
-    for(int i=0;i<4;i++){
+    for(int i=0;i<5;i++){
         int id=100+i,y=98+47*i;
         hit(id,12,y,175,41);
         Color c=tabIndex==i?secondary:ink;
@@ -107,7 +111,7 @@ static void side(void){
     if(hover==1)box(12,446,175,44,9,track);
     txt(22,446,110,44,bold,paused?muted:ink,paused?L"На паузе":L"Включено",0);
     toggle(1,132,456,!paused,1);
-    txt(22,498,80,31,tiny,muted,L"Версия 2.3",0);
+    txt(22,498,80,31,tiny,muted,L"Версия " VERSION_W,0);
     hit(3,108,495,77,37);
     txt(108,495,77,37,normal,hover==3?secondary:muted,L"Выход",1);
 }
@@ -232,6 +236,43 @@ static void compatibility(void){
     txt(248,328,515,23,normal,muted,L"чтобы избежать двойного сглаживания.",0);
     button(101,248,361,218,36,L"Открыть исключения",0);
 }
+static void updatePanel(void){
+    int busy=activeJob!=NULL, ready=checkStatus==READY;
+    WCHAR s[100];
+    card(77,181);
+    if(ready)swprintf(s,100,L"Glide Scroll %ls   →   %ls",VERSION_W,pendingVersion);
+    else swprintf(s,100,L"Glide Scroll %ls   ·   Windows x64",VERSION_W);
+    txt(248,90,512,28,brand,ink,s,0);
+    txt(248,121,510,24,normal,checkStatus>READY?muted:secondary,messages[checkStatus],0);
+    if(ready)button(157,248,152,225,34,L"Перезапустить Glide",1);
+    else if(connected && !busy && !editingToken && checkStatus!=RECOVERY)
+        button(151,248,152,249,34,L"Проверить и установить",1);
+    else txt(248,150,510,34,tiny,muted,L"Обновляется только Glide.exe. Настройки сохраняются.",0);
+    box(248,193,510,1,0,edge);
+    switchRow(150,194,L"Автообновление",L"При запуске и каждые 12 часов. Применится после перезапуска.",
+              autoUpdate,connected && !busy && !editingToken && !ready && checkStatus!=RECOVERY);
+    card(273,252);
+    txt(248,288,338,29,brand,ink,L"Доступ к GitHub",0);
+    txt(565,288,196,29,bold,connected?secondary:muted,connected?L"Подключён":L"Не подключён",1);
+    if(editingToken){
+        txt(248,322,510,34,normal,ink,L"Вставьте fine-grained токен для syzeXq/GlideScroll",0);
+        txt(248,404,510,23,tiny,muted,L"Токен сохранится в диспетчере учётных данных Windows.",0);
+        txt(248,426,510,23,tiny,muted,L"Подключение включит автоматическую установку обновлений.",0);
+        button(153,248,464,200,39,L"Подключить",1);
+        button(155,460,464,120,39,L"Отмена",0);
+    }else{
+        txt(248,327,511,23,normal,ink,L"Приватный репозиторий  ·  syzeXq/GlideScroll",0);
+        txt(248,358,510,22,tiny,muted,L"Создайте fine-grained токен только для GlideScroll.",0);
+        txt(248,381,510,22,tiny,muted,L"В разделе Permissions выберите Contents → Read-only.",0);
+        txt(248,404,510,22,tiny,muted,L"Токен хранится в диспетчере учётных данных Windows.",0);
+        if(!busy){
+            button(154,248,459,153,39,L"Создать токен",0);
+            if(!ready && checkStatus!=RECOVERY)
+                button(152,411,459,176,39,connected?L"Сменить токен":L"Ввести токен",1);
+            if(connected)button(156,597,459,161,39,L"Отключить",0);
+        }
+    }
+}
 static void paint(HWND h){
     PAINTSTRUCT ps;
     HDC out=BeginPaint(h,&ps);
@@ -248,6 +289,7 @@ static void paint(HWND h){
     if(tabIndex==1)applications();
     if(tabIndex==2)appearance();
     if(tabIndex==3)compatibility();
+    if(tabIndex==4)updatePanel();
     for(int j=0;j<hitCount;j++)if(focused==hits[j].id){
         RECT r=hits[j].rect;InflateRect(&r,1,1);
         HBRUSH b=CreateSolidBrush(secondary);FrameRect(dc,&r,b);DeleteObject(b);
@@ -273,10 +315,12 @@ static void chooseRate(void){
 }
 static void action(int id){
     if(!id || menuOpen)return;
+    if(id==157 && checkStatus==READY){restartRequested=1;DestroyWindow(wnd);return;}
     if(id==3){DestroyWindow(wnd);return;}
     if(id==1){pauseGlide();return;}
     stop();menuOpen=1;
-    if(id>=100 && id<=103){tabIndex=id-100;choosing=pageIndex=0;}
+    if(id>=150 && id<=156)updateAction(id);
+    if(id>=100 && id<=104){closeTokenBox();tabIndex=id-100;choosing=pageIndex=0;}
     if(id==110){if(choosing)choosing=pageIndex=0;else listWindows();}
     if(id==111)browseFile();
     if(id==112)listWindows();
@@ -315,6 +359,7 @@ static void menu(void){
     AppendMenuW(m,MF_STRING,100,L"Прокрутка");
     AppendMenuW(m,MF_STRING,101,L"Исключения");
     AppendMenuW(m,MF_STRING,102,L"Оформление");
+    AppendMenuW(m,MF_STRING,104,L"Обновления");
     AppendMenuW(m,MF_SEPARATOR,0,NULL);
     AppendMenuW(m,MF_STRING,1,paused?L"Включить":L"Пауза");
     AppendMenuW(m,MF_STRING,3,L"Выход");

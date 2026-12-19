@@ -7,6 +7,7 @@
 #include <commdlg.h>
 #include <dwmapi.h>
 #include <stdio.h>
+#include "version.h"
 #include "motion.h"
 #include "pacing.h"
 
@@ -21,7 +22,7 @@ static UINT taskbar,lines=3,original;
 static int speed=1,duration=1,paused,menuOpen,accel=1,precise=1,whole,running;
 static const int times[]={170,420,720}, amounts[]={2,3,4,6};
 static const wchar_t key[]=L"Software\\GlideScroll";
-static const wchar_t title[]=L"Glide Scroll 2.3";
+static const wchar_t title[]=L"Glide Scroll " VERSION_W;
 static double nowMs(void){
     LARGE_INTEGER t;
     QueryPerformanceCounter(&t);
@@ -120,11 +121,13 @@ static void show(void){
     ShowWindow(wnd,SW_RESTORE);
     SetForegroundWindow(wnd);
 }
+#include "updates.h"
 #include "ui.h"
 static int hasTray;
 static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(taskbar && msg==taskbar){icon(NIM_ADD);return 0;}
     switch(msg){
+    case WM_CHECK_DONE:finishCheck();return 0;
     case WM_APP+2:if(!paused)pauseGlide();return 0;
     case WM_APP+1:
         if(l==WM_RBUTTONUP)menu();
@@ -188,6 +191,11 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         return 0;
     }
     case WM_TIMER:
+        if(w==CHECK_TIMER || w==84){
+            if(w==84)KillTimer(h,84);
+            if(connected && autoUpdate && !editingToken && !menuOpen)beginCheck(0);
+        }
+        if(w==85){KillTimer(h,85);finishCheck();}
         if(w==7){KillTimer(h,7);InvalidateRect(h,NULL,FALSE);}
         return 0;
     case WM_PAINT:paint(h);return 0;
@@ -199,6 +207,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         return 0;
     case WM_ENTERSIZEMOVE:stop();return 0;
     case WM_CLOSE:
+        closeTokenBox();
         if(hasTray)ShowWindow(h,SW_HIDE);
         else DestroyWindow(h);
         return 0;
@@ -270,11 +279,23 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int showMode){
     }
     hasTray=Shell_NotifyIconW(NIM_ADD,&tray);
     setPalette();
+    initializeUpdates(normal);
     update();show();
     MSG msg;
     while(GetMessageW(&msg,NULL,0,0)>0){
+        if(msg.hwnd==tokenEdit && msg.message==WM_KEYDOWN && (msg.wParam==VK_RETURN || msg.wParam==VK_ESCAPE)){
+            action(msg.wParam==VK_RETURN?153:155);continue;
+        }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
+    }
+    if(restartRequested){
+        CloseHandle(mutex);
+        STARTUPINFOW startup={0};PROCESS_INFORMATION process={0};
+        startup.cb=sizeof startup;
+        if(CreateProcessW(installedPath,NULL,NULL,NULL,FALSE,0,NULL,NULL,&startup,&process)){
+            CloseHandle(process.hThread);CloseHandle(process.hProcess);
+        }else MessageBoxW(NULL,L"Откройте Glide.exe вручную или восстановите копию .bak.",title,MB_ICONWARNING);
     }
     return 0;
 }
