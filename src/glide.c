@@ -3,12 +3,15 @@
 #define _WIN32_WINNT 0x0A00
 #include <windows.h>
 #include <shellapi.h>
+#include <windowsx.h>
+#include <commdlg.h>
+#include <dwmapi.h>
 #include <stdio.h>
 #include "motion.h"
 #include "pacing.h"
 
 #define MARK ((ULONG_PTR)0x474c4432UL)
-static HWND wnd,target,buttons[3];
+static HWND wnd,target;
 static HHOOK hook;
 static HANDLE timer;
 static LARGE_INTEGER freq;
@@ -18,7 +21,7 @@ static UINT taskbar,lines=3,original;
 static int speed=1,duration=1,paused,menuOpen,accel=1,precise=1,whole,running;
 static const int times[]={170,420,720}, amounts[]={2,3,4,6};
 static const wchar_t key[]=L"Software\\GlideScroll";
-static const wchar_t title[]=L"Glide Scroll 2.2";
+static const wchar_t title[]=L"Glide Scroll 2.3";
 static double nowMs(void){
     LARGE_INTEGER t;
     QueryPerformanceCounter(&t);
@@ -84,6 +87,7 @@ static int bypass(void){
             GetAsyncKeyState(VK_RWIN)) & 0x8000;
 }
 static HWND root(POINT p){return GetAncestor(WindowFromPhysicalPoint(p),GA_ROOT);}
+#include "apps.h"
 #include "engine.h"
 static HICON makeIcon(DWORD background){
     DWORD pixels[256];
@@ -102,7 +106,7 @@ static void icon(DWORD action){
     Shell_NotifyIconW(action,&tray);
 }
 static void update(void){
-    SetWindowTextW(buttons[0],paused?L"Включить":L"Пауза");
+
     icon(NIM_MODIFY);
     InvalidateRect(wnd,NULL,FALSE);
 }
@@ -116,120 +120,7 @@ static void show(void){
     ShowWindow(wnd,SW_RESTORE);
     SetForegroundWindow(wnd);
 }
-static void menu(void){
-    if(menuOpen)return;
-    menuOpen=1;
-    stop();
-    readLines();
-    HMENU m=CreatePopupMenu();
-    AppendMenuW(m,MF_STRING,3,L"Окно проверки");
-    AppendMenuW(m,MF_STRING,1,paused?L"Включить":L"Пауза");
-    AppendMenuW(m,MF_SEPARATOR,0,NULL);
-    AppendMenuW(m,MF_GRAYED,0,L"Шаг колеса");
-    LPCWSTR speeds[]={L"2 строки",L"3 строки",L"4 строки",L"6 строк"};
-    for(int j=0;j<4;j++)AppendMenuW(m,MF_STRING,10+j,speeds[j]);
-    CheckMenuRadioItem(m,10,13,10+speed,MF_BYCOMMAND);
-    AppendMenuW(m,MF_SEPARATOR,0,NULL);
-    AppendMenuW(m,MF_GRAYED,0,L"Длительность");
-    LPCWSTR modes[]={L"Быстро     170 мс",L"Плавно     420 мс",L"Мягко       720 мс"};
-    for(int j=0;j<3;j++)AppendMenuW(m,MF_STRING,20+j,modes[j]);
-    CheckMenuRadioItem(m,20,22,20+duration,MF_BYCOMMAND);
-    AppendMenuW(m,MF_SEPARATOR,0,NULL);
-    AppendMenuW(m,accel?MF_CHECKED:0,30,L"Ускорение при быстром вращении");
-    AppendMenuW(m,precise?MF_CHECKED:0,31,L"Сглаживать дробные шаги");
-    AppendMenuW(m,(original?MF_CHECKED:0)|(paused||(!original&&lines==1)?MF_GRAYED:0),32,L"Временно задать 1 строку в Windows");
-    AppendMenuW(m,(whole?MF_CHECKED:0)|(paused||lines!=1?MF_GRAYED:0),33,L"Только целые шаги для старых программ");
-    AppendMenuW(m,MF_SEPARATOR,0,NULL);
-    HMENU sub=CreatePopupMenu();
-    AppendMenuW(sub,MF_STRING,40,L"Авто по монитору");
-    for(int j=1;j<(int)ARRAYSIZE(rates);j++){
-        wchar_t hz[24];swprintf(hz,24,L"%d Гц",rates[j]);
-        AppendMenuW(sub,MF_STRING,40+j,hz);
-    }
-    CheckMenuRadioItem(sub,40,39+ARRAYSIZE(rates),40+rateMode,MF_BYCOMMAND);
-    AppendMenuW(m,MF_POPUP,(UINT_PTR)sub,L"Частота обновления");
-    AppendMenuW(m,skipWeb?MF_CHECKED:0,34,L"Пропускать Chrome и Edge");
-    AppendMenuW(m,MF_STRING,2,L"Выход");
-    POINT p;
-    GetCursorPos(&p);
-    SetForegroundWindow(wnd);
-    int id=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,wnd,NULL);
-    PostMessageW(wnd,WM_NULL,0,0);
-    DestroyMenu(m);
-    if(id==32 && !oneLine(!original))
-        MessageBoxW(wnd,L"Проверьте параметры колеса в настройках Windows.",title,MB_OK);
-    menuOpen=0;
-    if(id==2){DestroyWindow(wnd);return;}
-    if(id==1)pauseGlide();
-    if(id==3)show();
-    if(id>=10 && id<=13)speed=id-10;
-    if(id>=20 && id<=22)duration=id-20;
-    if(id==34){
-        skipWeb=!skipWeb;
-        RegSetKeyValueW(HKEY_CURRENT_USER,key,L"SkipWeb22",REG_DWORD,&skipWeb,sizeof skipWeb);
-    }
-    if(id==30)accel=!accel;
-    if(id==31)precise=!precise;
-    if(id==33 && lines==1)whole=!whole;
-    if(id>=40 && id<40+(int)ARRAYSIZE(rates)){
-        rateMode=id-40;
-        RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Rate21",REG_DWORD,&rateMode,sizeof rateMode);
-    }
-    rate=rateAt(p);
-    DWORD value=speed+4*duration+16*accel+32*precise;
-    if(id>=10)RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Profile2",REG_DWORD,&value,sizeof value);
-    update();
-}
-
-// Only messages actually delivered to the test window affect this display.
-static double offset,started,received,lastPaint;
-static unsigned frames;
-static HFONT normal,large;
-static void fill(HDC dc,int x,int y,int w,int h,COLORREF color){
-    RECT r={x,y,x+w,y+h};
-    HBRUSH b=CreateSolidBrush(color);FillRect(dc,&r,b);DeleteObject(b);
-}
-static void label(HDC dc,int x,int y,COLORREF color,LPCWSTR str){
-    SetTextColor(dc,color);TextOutW(dc,x,y,str,lstrlenW(str));
-}
-static void paint(HWND h){
-    PAINTSTRUCT ps;
-    HDC out=BeginPaint(h,&ps);
-    HDC dc=CreateCompatibleDC(out);
-    HBITMAP bmp=CreateCompatibleBitmap(out,500,398);
-    HGDIOBJ old=SelectObject(dc,bmp);
-    SetBkMode(dc,TRANSPARENT);
-    COLORREF ink=RGB(25,43,55),muted=RGB(69,89,104),teal=RGB(0,116,110);
-    fill(dc,0,0,500,398,RGB(246,249,250));
-    SelectObject(dc,large);
-    label(dc,22,16,ink,L"Glide Scroll 2.2");
-    SelectObject(dc,normal);
-    label(dc,368,24,paused?muted:teal,paused?L"На паузе":L"Включено");
-    wchar_t txt[160];
-    swprintf(txt,160,L"%d мс   /   Шаг %d   /   %ls%d Гц   /   %ls",times[duration],amounts[speed],rateMode?L"":L"Авто ",rate,whole?L"По строкам":(lines==1?L"Windows: 1":L"Плавно"));
-    label(dc,24,61,muted,txt);
-    label(dc,24,94,ink,L"Прокрутите на один щелчок и сравните с паузой.");
-    if(!lines||lines==WHEEL_PAGESCROLL)
-        label(dc,24,121,muted,L"В Windows выберите прокрутку на несколько строк.");
-    else{
-        swprintf(txt,160,L"Событий колеса: %u     Длительность: %.0f мс",frames,received-started);
-        label(dc,24,121,teal,txt);
-    }
-    SaveDC(dc);
-    IntersectClipRect(dc,22,154,478,325);
-    int base=(int)floor(offset/40);
-    for(int j=0;j<6;j++){
-        int n=base+j,y=154+(int)round(n*40-offset);
-        fill(dc,22,y,456,40,(n&1)?RGB(225,240,239):RGB(255,255,255));
-        swprintf(txt,160,L"%02d",1+((n%100+100)%100));
-        label(dc,38,y+10,teal,txt);
-        int w=105+((n*47%235+235)%235);
-        fill(dc,86,y+17,w,6,RGB(99,163,156));
-    }
-    RestoreDC(dc,-1);
-    BitBlt(out,0,0,500,398,dc,0,0,SRCCOPY);
-    SelectObject(dc,old);DeleteObject(bmp);DeleteDC(dc);EndPaint(h,&ps);
-}
+#include "ui.h"
 static int hasTray;
 static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     if(taskbar && msg==taskbar){icon(NIM_ADD);return 0;}
@@ -244,7 +135,48 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(LOWORD(w)==2)menu();
         if(LOWORD(w)==3)DestroyWindow(h);
         return 0;
+    case WM_MOUSEMOVE:{
+        int id=atPoint(GET_X_LPARAM(l),GET_Y_LPARAM(l));
+        if(id!=hover){
+            hover=id;InvalidateRect(h,NULL,FALSE);
+            TRACKMOUSEEVENT tm={sizeof tm,TME_LEAVE,h,0};TrackMouseEvent(&tm);
+        }
+        SetCursor(LoadCursorW(NULL,id?IDC_HAND:IDC_ARROW));
+        return 0;
+    }
+    case WM_MOUSELEAVE:hover=0;InvalidateRect(h,NULL,FALSE);return 0;
+    case WM_LBUTTONDOWN:
+        focused=0;pressed=atPoint(GET_X_LPARAM(l),GET_Y_LPARAM(l));
+        if(pressed)SetCapture(h);
+        InvalidateRect(h,NULL,FALSE);return 0;
+    case WM_CAPTURECHANGED:pressed=0;InvalidateRect(h,NULL,FALSE);return 0;
+    case WM_LBUTTONUP:{
+        int id=pressed;pressed=0;ReleaseCapture();
+        if(id && id==atPoint(GET_X_LPARAM(l),GET_Y_LPARAM(l)))action(id);
+        return 0;
+    }
+    case WM_KEYDOWN:
+        if(w==VK_TAB && hitCount){
+            int i=0,back=GetKeyState(VK_SHIFT)&0x8000;
+            while(i<hitCount && hits[i].id!=focused)i++;
+            if(i==hitCount)i=back?0:-1;
+            focused=hits[(i+hitCount+(back?-1:1))%hitCount].id;
+            InvalidateRect(h,NULL,FALSE);return 0;
+        }
+        if(w==VK_RETURN || w==VK_SPACE){
+            for(int i=0;i<hitCount;i++)if(focused==hits[i].id){action(focused);break;}
+            return 0;
+        }
+        if(w==VK_ESCAPE){if(choosing)action(110);else SendMessageW(h,WM_CLOSE,0,0);return 0;}
+        break;
     case WM_MOUSEWHEEL:{
+        if(tabIndex==1){
+            int count=choosing?availableCount:excludedCount;
+            if(GET_WHEEL_DELTA_WPARAM(w)<0 && (pageIndex+1)*PER_PAGE<count)action(114);
+            else if(GET_WHEEL_DELTA_WPARAM(w)>0 && pageIndex)action(113);
+            return 0;
+        }
+        if(tabIndex!=0)return 0;
         double t=nowMs();
         if(!frames || t-received>220){frames=0;started=t;}
         frames++;received=t;
@@ -262,6 +194,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_DISPLAYCHANGE:
         stop();refreshScreens();return 0;
     case WM_SETTINGCHANGE:
+        if(!theme){setPalette();InvalidateRect(h,NULL,FALSE);}
         if(w==SPI_SETWHEELSCROLLLINES){stop();readLines();InvalidateRect(h,NULL,FALSE);}
         return 0;
     case WM_ENTERSIZEMOVE:stop();return 0;
@@ -273,6 +206,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case WM_DESTROY:
         stop();
         if(hook)UnhookWindowsHookEx(hook);
+        if(recentHandle)CloseHandle(recentHandle);
         if(worker){SetEvent(quitEvent);WaitForSingleObject(worker,1500);CloseHandle(worker);}
         oneLine(0);
         Shell_NotifyIconW(NIM_DELETE,&tray);
@@ -304,18 +238,21 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int showMode){
         rateMode=(int)v;
 
     n=sizeof v;
-    if(!RegGetValueW(HKEY_CURRENT_USER,key,L"SkipWeb22",RRF_RT_REG_DWORD,NULL,&v,&n))skipWeb=v==1;
+    if(!RegGetValueW(HKEY_CURRENT_USER,key,L"Style23",RRF_RT_REG_DWORD,NULL,&v,&n) && v<20 && v%4<3){
+        theme=v%4;accent=v/4;
+    }
+    loadApps();setPalette();
     refreshScreens();
     POINT cursor={0};
     GetPhysicalCursorPos(&cursor);rate=rateAt(cursor);
-    normal=font(16,400); large=font(28,650);
+    normal=font(15,400);tiny=font(14,400);bold=font(15,600);heading=font(28,700);brand=font(19,700);
     activeIcon=makeIcon(0xff007e86); pausedIcon=makeIcon(0xff666666);
     WNDCLASSW wc={0};
     wc.lpfnWndProc=proc;wc.hInstance=instance;wc.lpszClassName=L"GlideScrollWindow2";
     wc.hIcon=activeIcon;wc.hCursor=LoadCursorW(NULL,IDC_ARROW);
     RegisterClassW(&wc);
     DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;
-    RECT rect={0,0,500,398};
+    RECT rect={0,0,WIDTH,HEIGHT};
     AdjustWindowRect(&rect,style,FALSE);
     wnd=CreateWindowW(wc.lpszClassName,title,style,CW_USEDEFAULT,CW_USEDEFAULT,
         rect.right-rect.left,rect.bottom-rect.top,NULL,NULL,instance,NULL);
@@ -332,12 +269,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int showMode){
         return 1;
     }
     hasTray=Shell_NotifyIconW(NIM_ADD,&tray);
-    LPCWSTR names[]={L"Пауза",L"Настройки",L"Выход"};
-    for(int j=0;j<3;j++){
-        buttons[j]=CreateWindowW(L"BUTTON",names[j],WS_VISIBLE|WS_CHILD|BS_PUSHBUTTON,
-            22+j*156,344,144,34,wnd,(HMENU)(INT_PTR)(j+1),instance,NULL);
-        SendMessageW(buttons[j],WM_SETFONT,(WPARAM)normal,TRUE);
-    }
+    setPalette();
     update();show();
     MSG msg;
     while(GetMessageW(&msg,NULL,0,0)>0){

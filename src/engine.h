@@ -11,7 +11,7 @@ static SRWLOCK queueLock=SRWLOCK_INIT;
 static unsigned head,tail;
 static volatile LONG generation;
 static HANDLE wake,quitEvent,worker;
-static int skipWeb;
+
 static LONG currentGeneration(void){return InterlockedCompareExchange(&generation,0,0);}
 static void stop(void){
     InterlockedIncrement(&generation);
@@ -38,34 +38,13 @@ static int dequeue(Packet *p){
     ReleaseSRWLockExclusive(&queueLock);
     return ok;
 }
-static int webBrowser(POINT point){
-    static DWORD lastPID;
-    static int match;
-    DWORD pid=0;
-    GetWindowThreadProcessId(root(point),&pid);
-    if(!pid)return 0;
-    if(pid!=lastPID){
-        HANDLE h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
-        DWORD n=1024; WCHAR path[1024];
-        match=0;
-        if(h){
-            if(QueryFullProcessImageNameW(h,0,path,&n)){
-                WCHAR *base=wcsrchr(path,L'\\');
-                if(base)match=!lstrcmpiW(base+1,L"chrome.exe")||!lstrcmpiW(base+1,L"msedge.exe");
-            }
-            CloseHandle(h);
-        }
-        lastPID=pid;
-    }
-    return match;
-}
 static LRESULT CALLBACK wheel(int code,WPARAM msg,LPARAM lp){
     if(code==HC_ACTION && msg==WM_MOUSEWHEEL && !paused && !menuOpen){
         MSLLHOOKSTRUCT *e=(void*)lp;
         if(e->dwExtraInfo!=MARK){
             int d=(short)HIWORD(e->mouseData);
             if(d && (precise || !(d%120)) && lines && lines!=WHEEL_PAGESCROLL &&
-               !bypass() && !(skipWeb && webBrowser(e->pt))){
+               !bypass() && !excludedPoint(e->pt)){
                 rate=rateAt(e->pt);
                 Packet p={e->pt,currentGeneration(),d,rate,times[duration],accel,
                           whole?120:1,120.0*amounts[speed]/lines,nowMs()};
